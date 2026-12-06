@@ -19,7 +19,7 @@ public abstract class SpeakerDecorator implements ICustomOrderPreferences {
     public void addCustomPreference(int id) {
         this.preference = getCatalog().stream()
                 .filter(p -> p.getId() == id)
- .findFirst()
+                .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Preference ID " + id + " does not exist."));
     }
 

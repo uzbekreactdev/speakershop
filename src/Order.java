@@ -40,4 +40,24 @@ public class Order {
                 + " | Total: $" + String.format("%.2f", getTotalCost())
                 + "\n    Item: " + configuredSpeaker.getDescription();
     }
+
+    /**
+     * Places the order: checks stock, reduces it, saves the order
+     * in the history and notifies all subscribers.
+     */
+    public void confirmOrder(Subject notificationSubject) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Order quantity must be greater than 0.");
+        }
+        if (baseSpeaker.getStockQuantity() < quantity) {
+            throw new IllegalStateException("Insufficient stock. Available: " + baseSpeaker.getStockQuantity());
+        }
+
+        baseSpeaker.setStockQuantity(baseSpeaker.getStockQuantity() - quantity);
+        OrderHistory.getInstance().addOrderHistory(this);
+
+        if (notificationSubject != null) {
+            notificationSubject.notifyObservers(this, "has been placed");
+        }
+    }
 }

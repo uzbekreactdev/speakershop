@@ -17,4 +17,14 @@ public class SmartSpeaker extends Speaker {
                 + " | AI assistant: " + (hasAIAssistant ? "yes" : "no")
                 + " | Bluetooth: " + (hasBluetooth ? "yes" : "no");
     }
+
+    @Override
+    public List<CustomPreference> getAvailablePreferences() {
+        return DummyData.getSmartSpeakerPreferences();
+    }
+
+    @Override
+    public SpeakerDecorator createDecorator(ICustomOrderPreferences current) {
+        return new SmartSpeakerDecorator(current);
+    }
 }

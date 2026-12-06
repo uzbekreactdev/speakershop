@@ -17,4 +17,14 @@ public class PartySpeaker extends Speaker {
                 + " | bass boost: " + (hasBassBoost ? "yes" : "no")
                 + " | karaoke: " + (hasKaraoke ? "yes" : "no");
     }
+
+    @Override
+    public List<CustomPreference> getAvailablePreferences() {
+        return DummyData.getPartySpeakerPreferences();
+    }
+
+    @Override
+    public SpeakerDecorator createDecorator(ICustomOrderPreferences current) {
+        return new PartySpeakerDecorator(current);
+    }
 }

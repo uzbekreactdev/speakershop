@@ -1,8 +1,7 @@
-/** Simulated Telegram channel. */
 public class TelegramNotification implements Observer {
     @Override
-    public void onOrderNotify(Order order, String event) {
-        System.out.println("Telegram notification: Order #" + order.getId() + " " + event
-                + " (Total: $" + String.format("%.2f", order.getTotalCost()) + ")");
+    public void onOrderNotify(Order order) {
+        System.out.println("Telegram notification: ID " + order.getId()
+                + " order has been successfully created (Total: $" + String.format("%.2f", order.getTotalCost()) + ")");
     }
 }

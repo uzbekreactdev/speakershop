@@ -1,9 +1,5 @@
 import java.util.ArrayList;
 
-/**
- * Singleton: the whole application shares one order history.
- * Uses double-checked locking for safe lazy creation.
- */
 public class OrderHistory {
     private static volatile OrderHistory instance;
     private final ArrayList<Order> orders = new ArrayList<>();
@@ -26,19 +22,35 @@ public class OrderHistory {
         orders.add(newOrder);
     }
 
-    // Returns a copy so callers cannot change the history directly.
     public ArrayList<Order> getOrders() {
         return new ArrayList<>(orders);
     }
 
-    /** Removes the most recent order and puts its quantity back into stock. */
     public Order undoLastOrder() {
         if (orders.isEmpty()) {
             return null;
         }
         Order lastOrder = orders.remove(orders.size() - 1);
-        Speaker speaker = lastOrder.getBaseSpeaker();
-        speaker.setStockQuantity(speaker.getStockQuantity() + lastOrder.getQuantity());
+        Speaker targetSpeaker = DummyData.speakers.stream()
+                .filter(s -> s.getId() == lastOrder.getSpeakerId())
+                .findFirst()
+                .orElse(null);
+
+        if (targetSpeaker != null) {
+            targetSpeaker.setStockQuantity(targetSpeaker.getStockQuantity() + lastOrder.getQuantity());
+        }
         return lastOrder;
+    }
+
+    public boolean removeOrderHistory(int id) {
+        Order result = orders.stream()
+                .filter(order -> order.getId() == id)
+                .findFirst()
+                .orElse(null);
+        if (result != null) {
+            orders.remove(result);
+            return true;
+        }
+        return false;
     }
 }

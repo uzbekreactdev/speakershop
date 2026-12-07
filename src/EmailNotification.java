@@ -1,8 +1,7 @@
-/** Simulated e-mail channel. */
 public class EmailNotification implements Observer {
     @Override
-    public void onOrderNotify(Order order, String event) {
-        System.out.println("Email notification: Order #" + order.getId() + " " + event
-                + " (Total: $" + String.format("%.2f", order.getTotalCost()) + ")");
+    public void onOrderNotify(Order order) {
+        System.out.println("Email notification: ID " + order.getId()
+                + " order has been successfully created (Total: $" + String.format("%.2f", order.getTotalCost()) + ")");
     }
 }

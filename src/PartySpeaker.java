@@ -1,9 +1,6 @@
-import java.util.List;
-
-/** Loud portable speaker for events and parties. */
-public class PartySpeaker extends Speaker {
-    private final boolean hasBassBoost;
-    private final boolean hasKaraoke;
+public class PartySpeaker extends Speaker implements ICustomOrderPreferences {
+    private boolean hasBassBoost;
+    private boolean hasKaraoke;
 
     public PartySpeaker(int id, String name, double price, String model, int stockQuantity, boolean hasBassBoost, boolean hasKaraoke) {
         super(id, name, price, model, stockQuantity);
@@ -12,19 +9,22 @@ public class PartySpeaker extends Speaker {
     }
 
     @Override
-    public String getDetails() {
-        return getBaseDetails("Party Speaker")
+    public String getDescription() {
+        return "ID: " + id + ": Party Speaker | " + name
+                + " | price: " + price
+                + " | model: " + model
+                + " | stock available: " + stockQuantity
                 + " | bass boost: " + (hasBassBoost ? "yes" : "no")
                 + " | karaoke: " + (hasKaraoke ? "yes" : "no");
     }
 
     @Override
-    public List<CustomPreference> getAvailablePreferences() {
-        return DummyData.getPartySpeakerPreferences();
+    public String addCustomPreference(int id) {
+        return getDescription();
     }
 
     @Override
-    public SpeakerDecorator createDecorator(ICustomOrderPreferences current) {
-        return new PartySpeakerDecorator(current);
+    public double getCost() {
+        return price;
     }
 }

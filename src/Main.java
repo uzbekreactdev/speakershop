@@ -1,372 +1,339 @@
+import java.util.ArrayList;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Scanner;
 
-/** Console entry point: menu, order flow, customisation, payment and notifications. */
 public class Main {
-    private static final Scanner scanner = new Scanner(System.in);
-    private static int nextOrderId = 1001;
+    private static int nextOrderId = 1;
 
     public static void main(String[] args) {
         DummyData.initSpeakers();
 
-        // Observer pattern: both channels are subscribed by default.
-        Subject notifications = new OrderNotification();
-        Observer email = new EmailNotification();
-        Observer telegram = new TelegramNotification();
-        notifications.addObserver(email);
-        notifications.addObserver(telegram);
+        System.out.println("Welcome to the Speaker Shop");
+        OrderNotification orderNotification = new OrderNotification();
+        orderNotification.addObserver(new EmailNotification());
+        orderNotification.addObserver(new TelegramNotification());
 
-        try {
+        try (Scanner scanner = new Scanner(System.in)) {
             boolean running = true;
             while (running) {
                 printMenu();
-                String choice = scanner.nextLine().trim();
+                int choice = readInt(scanner, "Select an option: ");
 
                 switch (choice) {
-                    case "1":
-                        printSpeakers();
-                        break;
-                    case "2":
-                        createOrder(notifications);
-                        break;
-                    case "3":
-                        undoLastOrder(notifications);
-                        break;
-                    case "4":
-                        printOrderHistory();
-                        break;
-                    case "5":
-                        configureNotifications(notifications, email, telegram);
-                        break;
-                    case "0":
+                    case 1 -> displaySpeakers();
+                    case 2 -> createOrderFlow(scanner, orderNotification);
+                    case 3 -> undoLastOrderFlow();
+                    case 4 -> cancelOrderByIdFlow(scanner);
+                    case 5 -> displayOrderHistory();
+                    case 6 -> {
+                        System.out.println("Exiting application.");
                         running = false;
-                        System.out.println("Exiting application. Goodbye!");
-                        break;
-                    default:
-                        System.out.println("Invalid option. Please try again.");
+                    }
+                    default -> System.out.println("Invalid option. Please choose between 1 and 6.");
                 }
             }
-        } catch (NoSuchElementException e) {
-            // Input stream was closed (e.g. Ctrl+D): exit politely instead of crashing.
-            System.out.println("\nInput closed. Exiting application.");
         }
-        scanner.close();
     }
-
-    // ---------- Menu and listings ----------
 
     private static void printMenu() {
-        System.out.println("\n=== SPEAKER ORDER SYSTEM ===");
-        System.out.println("1. View Available Speakers");
-        System.out.println("2. Create Order (with Custom Preferences)");
-        System.out.println("3. Undo Last Order");
-        System.out.println("4. View Order History");
-        System.out.println("5. Configure Notifications");
-        System.out.println("0. Exit");
-        System.out.print("Select an option: ");
+        System.out.println("\n=== Speaker Store Menu ===");
+        System.out.println("1. View available speakers");
+        System.out.println("2. Create a new order");
+        System.out.println("3. Undo last order (restores stock)");
+        System.out.println("4. Cancel order by ID (restores stock)");
+        System.out.println("5. View order history");
+        System.out.println("6. Exit");
     }
 
-    private static void printSpeakers() {
-        System.out.println("\n--- Available Speakers ---");
-        List<Speaker> available = DummyData.getSpeakers().stream()
+    private static void displaySpeakers() {
+        List<Speaker> speakers = DummyData.getSpeakers();
+        List<Speaker> availableSpeakers = speakers.stream()
                 .filter(s -> s.getStockQuantity() > 0)
                 .toList();
 
-        if (available.isEmpty()) {
-            System.out.println("No speakers currently in stock.");
+        if (availableSpeakers.isEmpty()) {
+            System.out.println("No available speakers in stock.");
             return;
         }
-        for (Speaker s : available) {
-            System.out.println(s.getDetails());
+
+        System.out.println("\n--- Available Speakers ---");
+        for (Speaker speaker : availableSpeakers) {
+            System.out.println(speaker.getDescription());
         }
     }
 
-    private static void printOrderHistory() {
-        List<Order> history = OrderHistory.getInstance().getOrders();
-        System.out.println("\n--- Order History ---");
-        if (history.isEmpty()) {
-            System.out.println("No orders placed yet.");
-            return;
-        }
-        for (Order o : history) {
-            System.out.println(o.getOrderSummary());
-        }
-    }
+    public static void createOrderFlow(Scanner scanner, OrderNotification notificationSubject) {
+        displaySpeakers();
+        int speakerId = readInt(scanner, "Enter Speaker ID to order: ");
+        Speaker baseSpeaker = findSpeakerById(speakerId);
 
-    // ---------- Order flow ----------
-
-    private static void createOrder(Subject notifications) {
-        boolean inStock = DummyData.getSpeakers().stream().anyMatch(s -> s.getStockQuantity() > 0);
-        if (!inStock) {
-            System.out.println("Sorry, all speakers are currently out of stock.");
+        if (baseSpeaker == null) {
+            System.out.println("Error: Speaker with ID " + speakerId + " not found.");
             return;
         }
 
-        Speaker speaker = chooseSpeaker();
-        if (speaker == null) {
-            System.out.println("Order cancelled.");
-            return;
-        }
-        int quantity = chooseQuantity(speaker);
-
-        // Works with the abstract type, so it can hold a speaker or any decorator chain.
-        ICustomOrderPreferences item = customizeItem(speaker);
-
-        String address = readRequired("Enter Delivery Address: ", "Delivery address cannot be empty.");
-        PaymentMethod payment = choosePayment();
-
-        Order order = new Order(nextOrderId, address, payment.getName(), speaker, item, quantity);
-        System.out.println("\n--- Order Review ---");
-        System.out.println(order.getOrderSummary());
-
-        if (!askPlaceOrCancel()) {
-            System.out.println("Order cancelled. Nothing was charged.");
+        if (baseSpeaker.getStockQuantity() <= 0) {
+            System.out.println("This item is not available.");
             return;
         }
 
-        if (!payment.pay(order.getTotalCost())) {
-            System.out.println("Payment failed. The order was not placed.");
+        int quantity = readPositiveInt(scanner, "Enter quantity (Available: " + baseSpeaker.getStockQuantity() + "): ");
+        if (quantity > baseSpeaker.getStockQuantity()) {
+            System.out.println("Error: Requested quantity (" + quantity + ") exceeds available stock (" + baseSpeaker.getStockQuantity() + ").");
             return;
         }
 
-        try {
-            order.confirmOrder(notifications);
-            nextOrderId++;
-            System.out.println("Order placed successfully:\n" + order.getOrderSummary());
-        } catch (IllegalArgumentException | IllegalStateException e) {
-            System.out.println("Order failed: " + e.getMessage());
-        }
-    }
+        String address = readNonEmptyLine(scanner, "Enter delivery address: ");
 
-    /** Returns the chosen speaker, or null if the user cancels with 0. */
-    private static Speaker chooseSpeaker() {
-        printSpeakers();
+        String paymentResult = "";
         while (true) {
-            System.out.print("Enter Speaker ID (0 to cancel): ");
-            String raw = scanner.nextLine().trim();
-            if (raw.equals("0")) {
-                return null;
-            }
-            Integer id = parseInt(raw);
-            if (id == null) {
-                System.out.println("Invalid input. Please enter a numeric Speaker ID.");
-                continue;
-            }
-            Speaker found = DummyData.getSpeakers().stream()
-                    .filter(s -> s.getId() == id)
-                    .findFirst()
-                    .orElse(null);
+            String paymentOption = readNonEmptyLine(scanner, "Enter payment option (Card or Cash): ");
 
-            if (found == null) {
-                System.out.println("Speaker ID not found. Please enter a valid ID from the list above.");
-            } else if (found.getStockQuantity() <= 0) {
-                System.out.println("Sorry, this item is out of stock. Please select another speaker.");
-            } else {
-                System.out.println("Selected: " + found.getDescription());
-                return found;
-            }
-        }
-    }
-
-    private static int chooseQuantity(Speaker speaker) {
-        while (true) {
-            System.out.print("Enter Quantity (1 - " + speaker.getStockQuantity() + "): ");
-            Integer qty = parseInt(scanner.nextLine());
-            if (qty == null) {
-                System.out.println("Invalid input. Please enter a valid number for quantity.");
-            } else if (qty <= 0) {
-                System.out.println("Quantity must be greater than 0.");
-            } else if (qty > speaker.getStockQuantity()) {
-                System.out.println("Insufficient stock. Only " + speaker.getStockQuantity() + " available.");
-            } else {
-                return qty;
-            }
-        }
-    }
-
-    // ---------- Customisation (Decorator pattern) ----------
-
-    private static ICustomOrderPreferences customizeItem(Speaker speaker) {
-        ICustomOrderPreferences item = speaker;
-        boolean done = false;
-
-        while (!done) {
-            System.out.println("\n--- Customisation ---");
-            System.out.println("1. Add a preference");
-            System.out.println("2. Undo last preference");
-            System.out.println("3. Continue to delivery");
-            System.out.print("Select an option: ");
-
-            switch (scanner.nextLine().trim()) {
-                case "1":
-                    item = addPreference(speaker, item);
-                    break;
-                case "2":
-                    item = undoPreference(item);
-                    break;
-                case "3":
-                    done = true;
-                    break;
-                default:
-                    System.out.println("Invalid option. Please enter 1, 2 or 3.");
-            }
-        }
-        return item;
-    }
-
-    private static ICustomOrderPreferences addPreference(Speaker speaker, ICustomOrderPreferences item) {
-        System.out.println("\n--- Available Custom Preferences ---");
-        for (CustomPreference p : speaker.getAvailablePreferences()) {
-            System.out.println(p.getId() + ": " + p.getTitle() + " (+$" + String.format("%.2f", p.getExtraPrice()) + ")");
-        }
-        System.out.print("Enter Preference ID (0 to go back): ");
-        Integer id = parseInt(scanner.nextLine());
-
-        if (id == null) {
-            System.out.println("Invalid input. Please enter a numeric Preference ID.");
-            return item;
-        }
-        if (id == 0) {
-            return item;
-        }
-
-        // Wrap the current item in a new decorator that matches the speaker type.
-        SpeakerDecorator decorator = speaker.createDecorator(item);
-        try {
-            decorator.addCustomPreference(id);
-            System.out.println("Added \"" + decorator.getPreference().getTitle() + "\".");
-            printItemStatus(decorator);
-            return decorator;
-        } catch (IllegalArgumentException e) {
-            System.out.println(e.getMessage());
-            return item;
-        }
-    }
-
-    // Unwraps the outermost decorator, which removes the last added preference.
-    private static ICustomOrderPreferences undoPreference(ICustomOrderPreferences item) {
-        if (!(item instanceof SpeakerDecorator)) {
-            System.out.println("Nothing to undo: no preferences have been added.");
-            return item;
-        }
-        SpeakerDecorator decorator = (SpeakerDecorator) item;
-        System.out.println("Removed \"" + decorator.getPreference().getTitle() + "\".");
-        ICustomOrderPreferences previous = decorator.getDecorated();
-        printItemStatus(previous);
-        return previous;
-    }
-
-    private static void printItemStatus(ICustomOrderPreferences item) {
-        System.out.println("Current item: " + item.getDescription());
-        System.out.println("Price per unit: $" + String.format("%.2f", item.getCost()));
-    }
-
-    // ---------- Payment (simulated) ----------
-
-    private static PaymentMethod choosePayment() {
-        System.out.println("\n--- Payment (simulation, no real charge) ---");
-        while (true) {
-            System.out.println("1. Card");
-            System.out.println("2. Cash on delivery");
-            System.out.print("Select payment method: ");
-            String choice = scanner.nextLine().trim();
-
-            if (choice.equals("2")) {
-                return new CashPayment();
-            }
-            if (choice.equals("1")) {
+            if (paymentOption.equalsIgnoreCase("Card")) {
                 while (true) {
-                    System.out.print("Enter 16-digit card number (any test number): ");
-                    try {
-                        return new CardPayment(scanner.nextLine());
-                    } catch (IllegalArgumentException e) {
-                        System.out.println(e.getMessage());
+                    String cardNumber = readNonEmptyLine(scanner, "Enter card number (16 digits only): ");
+                    if (cardNumber.length() == 16 && containsOnlyDigits(cardNumber)) {
+                        CardPayment cardPayment = new CardPayment(cardNumber);
+                        paymentResult = "Card (last 4 digits: ****" + cardPayment.getLastFourCardDigits() + ")";
+                        break;
                     }
+                    System.out.println("Invalid card number. Please enter exactly 16 digits.");
                 }
+                break;
+            } else if (paymentOption.equalsIgnoreCase("Cash")) {
+                paymentResult = "Cash";
+                break;
+            } else {
+                System.out.println("Please write Cash or Card.");
             }
-            System.out.println("Invalid option. Please enter 1 or 2.");
         }
-    }
 
-    // Returns true for "Place the order", false for "Cancel".
-    private static boolean askPlaceOrCancel() {
-        while (true) {
-            System.out.println("\n1. Place the order");
-            System.out.println("2. Cancel");
-            System.out.print("Select an option: ");
-            String choice = scanner.nextLine().trim();
-            if (choice.equals("1")) {
-                return true;
-            }
-            if (choice.equals("2")) {
-                return false;
-            }
-            System.out.println("Invalid option. Please enter 1 or 2.");
-        }
-    }
-
-    // ---------- Undo order and notifications ----------
-
-    private static void undoLastOrder(Subject notifications) {
-        Order undone = OrderHistory.getInstance().undoLastOrder();
-        if (undone == null) {
-            System.out.println("No orders to undo.");
+        ICustomOrderPreferences configuredSpeaker = configurePreferencesFlow(scanner, baseSpeaker);
+        if (configuredSpeaker == null) {
+            System.out.println("Order creation cancelled.");
             return;
         }
-        System.out.println("Undid order #" + undone.getId()
-                + " and restored " + undone.getQuantity() + " unit(s) to stock.");
-        notifications.notifyObservers(undone, "has been cancelled");
-    }
 
-    private static void configureNotifications(Subject subject, Observer email, Observer telegram) {
-        System.out.println("\n1. Enable Email Notification");
-        System.out.println("2. Disable Email Notification");
-        System.out.println("3. Enable Telegram Notification");
-        System.out.println("4. Disable Telegram Notification");
-        System.out.print("Choose: ");
+        Order order = new Order(nextOrderId++, address, paymentResult, baseSpeaker, configuredSpeaker, quantity);
 
-        switch (scanner.nextLine().trim()) {
-            case "1":
-                subject.addObserver(email);
-                System.out.println("Email notifications enabled.");
-                break;
-            case "2":
-                subject.removeObserver(email);
-                System.out.println("Email notifications disabled.");
-                break;
-            case "3":
-                subject.addObserver(telegram);
-                System.out.println("Telegram notifications enabled.");
-                break;
-            case "4":
-                subject.removeObserver(telegram);
-                System.out.println("Telegram notifications disabled.");
-                break;
-            default:
-                System.out.println("Invalid option.");
+        try {
+            order.confirmOrder(order, notificationSubject);
+            System.out.println("Order confirmed successfully:");
+            System.out.println(order.getOrderSummary());
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            nextOrderId--;
+            System.out.println("Could not confirm order: " + ex.getMessage());
         }
     }
 
-    // ---------- Input helpers ----------
-
-    // Returns null instead of throwing when the text is not a number.
-    private static Integer parseInt(String raw) {
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
+    private static ICustomOrderPreferences configurePreferencesFlow(Scanner scanner, Speaker baseSpeaker) {
+        if (!(baseSpeaker instanceof ICustomOrderPreferences baseItem)) {
+            System.out.println("Error: Selected speaker does not support custom preferences.");
             return null;
         }
+
+        List<CustomPreference> availablePrefs = getPreferencesForSpeaker(baseSpeaker);
+        List<Integer> appliedPreferenceIds = new ArrayList<>();
+        ICustomOrderPreferences currentItem = baseItem;
+
+        boolean configuring = true;
+        while (configuring) {
+            System.out.println("\nCurrent configured item: " + currentItem.getDescription());
+            System.out.println("Current unit price: $" + String.format("%.2f", currentItem.getCost()));
+            System.out.println("1. Add preference");
+            System.out.println("2. Remove last preference");
+            System.out.println("3. Finish configuration and confirm order");
+            System.out.println("4. Cancel order");
+
+            int action = readInt(scanner, "Choose preference action: ");
+            switch (action) {
+                case 1 -> {
+                    if (availablePrefs.isEmpty()) {
+                        System.out.println("No preferences available for this speaker type.");
+                        break;
+                    }
+                    printPreferences(availablePrefs);
+                    int prefId = readInt(scanner, "Enter Preference ID to add: ");
+                    try {
+                        ICustomOrderPreferences nextItem = wrapWithPreference(baseSpeaker, currentItem, prefId);
+                        currentItem = nextItem;
+                        appliedPreferenceIds.add(prefId);
+                        System.out.println("Preference added.");
+                    } catch (IllegalArgumentException ex) {
+                        System.out.println("Error: " + ex.getMessage());
+                    }
+                }
+                case 2 -> {
+                    if (appliedPreferenceIds.isEmpty()) {
+                        System.out.println("No preferences to remove.");
+                    } else {
+                        appliedPreferenceIds.remove(appliedPreferenceIds.size() - 1);
+                        currentItem = rebuildConfiguredItem(baseSpeaker, baseItem, appliedPreferenceIds);
+                        System.out.println("Last preference removed.");
+                    }
+                }
+                case 3 -> configuring = false;
+                case 4 -> {
+                    return null;
+                }
+                default -> System.out.println("Invalid choice. Select 1-4.");
+            }
+        }
+
+        return currentItem;
     }
 
-    private static String readRequired(String prompt, String errorMessage) {
+    private static ICustomOrderPreferences rebuildConfiguredItem(
+            Speaker baseSpeaker,
+            ICustomOrderPreferences baseItem,
+            List<Integer> preferenceIds
+    ) {
+        ICustomOrderPreferences rebuilt = baseItem;
+        for (int prefId : preferenceIds) {
+            rebuilt = wrapWithPreference(baseSpeaker, rebuilt, prefId);
+        }
+        return rebuilt;
+    }
+
+    private static ICustomOrderPreferences wrapWithPreference(
+            Speaker baseSpeaker,
+            ICustomOrderPreferences currentItem,
+            int preferenceId
+    ) {
+        if (baseSpeaker instanceof SmartSpeaker) {
+            SmartSpeakerDecorator decorator = new SmartSpeakerDecorator(currentItem);
+            decorator.addCustomPreference(preferenceId);
+            return decorator;
+        }
+        if (baseSpeaker instanceof PartySpeaker) {
+            PartySpeakerDecorator decorator = new PartySpeakerDecorator(currentItem);
+            decorator.addCustomPreference(preferenceId);
+            return decorator;
+        }
+        throw new IllegalArgumentException("Unsupported speaker type for custom preferences.");
+    }
+
+    private static List<CustomPreference> getPreferencesForSpeaker(Speaker speaker) {
+        if (speaker instanceof SmartSpeaker) {
+            return DummyData.getSmartSpeakerPreferences();
+        }
+        if (speaker instanceof PartySpeaker) {
+            return DummyData.getPartySpeakerPreferences();
+        }
+        return List.of();
+    }
+
+    private static void printPreferences(List<CustomPreference> preferences) {
+        System.out.println("--- Available Preferences ---");
+        for (CustomPreference pref : preferences) {
+            System.out.println("ID: " + pref.getId()
+                    + " | " + pref.getTitle()
+                    + " | +$" + String.format("%.2f", pref.getExtraPrice()));
+        }
+    }
+
+    public static void undoLastOrderFlow() {
+        Order undone = OrderHistory.getInstance().undoLastOrder();
+        if (undone == null) {
+            System.out.println("No orders in history to undo.");
+            return;
+        }
+        System.out.println("Undid last order and restored stock:");
+        System.out.println(undone.getOrderSummary());
+    }
+
+    public static void cancelOrderByIdFlow(Scanner scanner) {
+        ArrayList<Order> orders = OrderHistory.getInstance().getOrders();
+        if (orders.isEmpty()) {
+            System.out.println("No orders available to cancel.");
+            return;
+        }
+
+        int orderId = readInt(scanner, "Enter Order ID to cancel: ");
+        Order targetOrder = orders.stream()
+                .filter(o -> o.getId() == orderId)
+                .findFirst()
+                .orElse(null);
+
+        if (targetOrder == null) {
+            System.out.println("Order #" + orderId + " not found in history.");
+            return;
+        }
+
+        Speaker targetSpeaker = findSpeakerById(targetOrder.getSpeakerId());
+        if (targetSpeaker != null) {
+            targetSpeaker.setStockQuantity(targetSpeaker.getStockQuantity() + targetOrder.getQuantity());
+        }
+
+        boolean removed = OrderHistory.getInstance().removeOrderHistory(orderId);
+        if (removed) {
+            System.out.println("Order #" + orderId + " cancelled and " + targetOrder.getQuantity() + " unit(s) returned to stock.");
+        } else {
+            System.out.println("Could not cancel Order #" + orderId + ".");
+        }
+    }
+
+    private static void displayOrderHistory() {
+        ArrayList<Order> orders = OrderHistory.getInstance().getOrders();
+        if (orders.isEmpty()) {
+            System.out.println("Order history is empty.");
+            return;
+        }
+        System.out.println("\n--- Order History ---");
+        for (Order order : orders) {
+            System.out.println(order.getOrderSummary());
+        }
+    }
+
+    private static Speaker findSpeakerById(int id) {
+        return DummyData.speakers.stream()
+                .filter(s -> s.getId() == id)
+                .findFirst()
+                .orElse(null);
+    }
+
+    private static int readInt(Scanner scanner, String prompt) {
         while (true) {
             System.out.print(prompt);
-            String value = scanner.nextLine().trim();
-            if (!value.isEmpty()) {
+            String line = scanner.nextLine().trim();
+            try {
+                return Integer.parseInt(line);
+            } catch (NumberFormatException ex) {
+                System.out.println("Please enter a valid whole number.");
+            }
+        }
+    }
+
+    private static int readPositiveInt(Scanner scanner, String prompt) {
+        while (true) {
+            int value = readInt(scanner, prompt);
+            if (value > 0) {
                 return value;
             }
-            System.out.println(errorMessage);
+            System.out.println("Value must be greater than 0.");
         }
+    }
+
+    private static String readNonEmptyLine(Scanner scanner, String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String line = scanner.nextLine().trim();
+            if (!line.isEmpty()) {
+                return line;
+            }
+            System.out.println("Input cannot be empty.");
+        }
+    }
+
+    public static boolean containsOnlyDigits(String input) {
+        if (input == null || input.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < input.length(); i++) {
+            if (!Character.isDigit(input.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
     }
 }

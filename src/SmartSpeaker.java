@@ -1,9 +1,6 @@
-import java.util.List;
-
-/** Home speaker with a voice assistant and wireless features. */
-public class SmartSpeaker extends Speaker {
-    private final boolean hasAIAssistant;
-    private final boolean hasBluetooth;
+public class SmartSpeaker extends Speaker implements ICustomOrderPreferences {
+    private boolean hasAIAssistant;
+    private boolean hasBluetooth;
 
     public SmartSpeaker(int id, String name, double price, String model, int stockQuantity, boolean hasAISupport, boolean hasBluetoothSupport) {
         super(id, name, price, model, stockQuantity);
@@ -12,19 +9,22 @@ public class SmartSpeaker extends Speaker {
     }
 
     @Override
-    public String getDetails() {
-        return getBaseDetails("Smart Speaker")
+    public String getDescription() {
+        return "ID: " + id + ": Smart Speaker | " + name
+                + " | price: " + price
+                + " | model: " + model
+                + " | stock available: " + stockQuantity
                 + " | AI assistant: " + (hasAIAssistant ? "yes" : "no")
                 + " | Bluetooth: " + (hasBluetooth ? "yes" : "no");
     }
 
     @Override
-    public List<CustomPreference> getAvailablePreferences() {
-        return DummyData.getSmartSpeakerPreferences();
+    public String addCustomPreference(int id) {
+        return getDescription();
     }
 
     @Override
-    public SpeakerDecorator createDecorator(ICustomOrderPreferences current) {
-        return new SmartSpeakerDecorator(current);
+    public double getCost() {
+        return price;
     }
 }

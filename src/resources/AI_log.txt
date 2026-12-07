@@ -1,0 +1,22 @@
+We wanted to provide the AI logs for the transparency. We built the project without AI first, created all required classes like design patterns, Entities, OOP principles and the coursework requires us to use AI for productivity, we used common AI platforms like Gemini and Claude CHAT, not agents, to get help with time consuming parts. We are also able to build this project without AI at any time.
+we used AI to refine the business logic, optimize the codes, and made better user experience, and also got help while creating the class diagram.
+After preparing the whole business logic, we double checked our codes so that there will be no potential bugs and also made sure that patterns are correctly implemented. Also we got help to build the main method to be more productive and because it contains many edge cases like many if else, switch cases, we wanted AI to consider all potential user interactions and solved future potential bugs.
+
+Here are some of our prompts for this project:
+1. Hey look, I need dummy data for first data initialization
+
+   create add smart speakers, add party speakers, getSmartSpeakerPreferences, getPartySpeakerPreferences, initSpeakers.
+
+   Create these methods, do not overcomplicate, Write different custom data
+
+2. hey look, also create the static speakers, the initizalizer must run once and it adds the data to global speakers list and this is used for other parts
+
+3. Hey now I have prepared the project, I have supplied you with my classes, it is time build the main method considering all the edge cases so that there will not be future bugs,
+   User should be able to create order, undo order, add preference, remove preference, and when order is successfully created use the observers I created to send notifications, and write order history, and user should also cancel last order and the stock goes back,
+   When the user purchases, the stock becomes descreased, when canceled, also stock is added with cancelled item quantity.
+   Hey provide the methods and main classes, use correct logical orde and write codes correctly
+4. hey do not show not available products and if id is written, tell user this item is not avaialable\
+5. What does the scanner do, does it read the line and how it works
+
+
+We provided the whole AI CHAT LOG as seperate file

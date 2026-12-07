@@ -1,8 +1,7 @@
-/** An optional extra for a speaker (e.g. a warranty or an accessory). */
 public class CustomPreference {
-    private final int id;
-    private final String title;
-    private final double extraPrice;
+    private int id;
+    private String title;
+    private double extraPrice;
 
     public CustomPreference(int id, String title, double extraPrice) {
         this.id = id;

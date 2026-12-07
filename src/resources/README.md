@@ -53,7 +53,7 @@ class and no changes to the order logic.
 
 ## 5. Class diagram
 
-`src/resources/class_diagram_00019791_00019768_00019599.png` (image)
+`class_diagram_19791_19768_19599.png` (image)
 
 ## 6. Git log usernames and student IDs
 
@@ -78,3 +78,6 @@ Git log screenshots: git log screenshots are also provided in the ./src/resource
 - Speaker IDs: Smart 101-103, Party 201-203. Enter `0` in the speaker or preference list to cancel / go back.
 - Payment and notifications are simulations; use any 16-digit test card number.
 - Only one order is processed at a time.
+
+## 8. AI LOGS
+I have provided the AI logs as separete PDF file. and also provided detailed description on how we used it inside the resources AI_log.txt file.

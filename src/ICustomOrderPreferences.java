@@ -1,8 +1,5 @@
-/**
- * Common contract for anything that can be ordered: a plain speaker
- * or a speaker wrapped with custom preferences (Decorator pattern).
- */
 public interface ICustomOrderPreferences {
+    String addCustomPreference(int id);
     double getCost();
     String getDescription();
 }

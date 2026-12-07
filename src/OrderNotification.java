@@ -1,7 +1,6 @@
 import java.util.ArrayList;
 import java.util.List;
 
-/** Concrete subject: sends every order event to all subscribed channels. */
 public class OrderNotification implements Subject {
     private final List<Observer> observersList = new ArrayList<>();
 
@@ -18,9 +17,9 @@ public class OrderNotification implements Subject {
     }
 
     @Override
-    public void notifyObservers(Order order, String event) {
+    public void notifyObservers(Order order) {
         for (Observer observer : observersList) {
-            observer.onOrderNotify(order, event);
+            observer.onOrderNotify(order);
         }
     }
 }

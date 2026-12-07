@@ -1,10 +1,9 @@
-/** A customer order: the chosen speaker, its customisations and delivery/payment info. */
 public class Order {
     private final int id;
     private final String address;
     private final String paymentOption;
-    private final Speaker baseSpeaker;                    // used for stock handling
-    private final ICustomOrderPreferences configuredSpeaker; // speaker + decorators, used for price/description
+    private final Speaker baseSpeaker;
+    private final ICustomOrderPreferences configuredSpeaker;
     private final int quantity;
 
     public Order(int id, String address, String paymentOption, Speaker baseSpeaker, ICustomOrderPreferences configuredSpeaker, int quantity) {
@@ -20,8 +19,8 @@ public class Order {
         return id;
     }
 
-    public Speaker getBaseSpeaker() {
-        return baseSpeaker;
+    public int getSpeakerId() {
+        return baseSpeaker.getId();
     }
 
     public int getQuantity() {
@@ -41,23 +40,29 @@ public class Order {
                 + "\n    Item: " + configuredSpeaker.getDescription();
     }
 
-    /**
-     * Places the order: checks stock, reduces it, saves the order
-     * in the history and notifies all subscribers.
-     */
-    public void confirmOrder(Subject notificationSubject) {
-        if (quantity <= 0) {
-            throw new IllegalArgumentException("Order quantity must be greater than 0.");
-        }
-        if (baseSpeaker.getStockQuantity() < quantity) {
-            throw new IllegalStateException("Insufficient stock. Available: " + baseSpeaker.getStockQuantity());
+    public void confirmOrder(Order newOrder, OrderNotification notificationSubject) {
+        Speaker targetSpeaker = DummyData.speakers.stream()
+                .filter(c -> c.getId() == newOrder.baseSpeaker.getId())
+                .findFirst()
+                .orElse(null);
+
+        if (targetSpeaker == null) {
+            throw new IllegalArgumentException("Speaker not found with ID: " + newOrder.baseSpeaker.getId());
         }
 
-        baseSpeaker.setStockQuantity(baseSpeaker.getStockQuantity() - quantity);
-        OrderHistory.getInstance().addOrderHistory(this);
+        if (newOrder.quantity <= 0) {
+            throw new IllegalArgumentException("Order quantity must be greater than 0");
+        }
+
+        if (targetSpeaker.getStockQuantity() < newOrder.quantity) {
+            throw new IllegalStateException("Insufficient stock. Available: " + targetSpeaker.getStockQuantity());
+        }
+
+        targetSpeaker.setStockQuantity(targetSpeaker.getStockQuantity() - newOrder.quantity);
+        OrderHistory.getInstance().addOrderHistory(newOrder);
 
         if (notificationSubject != null) {
-            notificationSubject.notifyObservers(this, "has been placed");
+            notificationSubject.notifyObservers(newOrder);
         }
     }
 }
